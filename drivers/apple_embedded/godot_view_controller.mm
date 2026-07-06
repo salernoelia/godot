@@ -52,6 +52,30 @@
 
 @end
 
+// Maps a Siri Remote / Apple TV Remote directional or system press to a Godot
+// key. Returns Key::NONE for press types that carry no usable mapping (these
+// fall through to the hardware-keyboard handling below).
+static Key press_type_to_key(UIPressType p_type) {
+	switch (p_type) {
+		case UIPressTypeUpArrow:
+			return Key::UP;
+		case UIPressTypeDownArrow:
+			return Key::DOWN;
+		case UIPressTypeLeftArrow:
+			return Key::LEFT;
+		case UIPressTypeRightArrow:
+			return Key::RIGHT;
+		case UIPressTypeSelect:
+			return Key::ENTER;
+		case UIPressTypeMenu:
+			return Key::ESCAPE;
+		case UIPressTypePlayPause:
+			return Key::SPACE;
+		default:
+			return Key::NONE;
+	}
+}
+
 @implementation GDTViewController
 
 - (GDTView *)godotView {
@@ -66,6 +90,12 @@
 	}
 	if (@available(iOS 13.4, *)) {
 		for (UIPress *press in presses) {
+			Key remote_key = press_type_to_key(press.type);
+			if (remote_key != Key::NONE) {
+				DisplayServerAppleEmbedded::get_singleton()->key(remote_key, 0, remote_key, remote_key, 0, true, KeyLocation::UNSPECIFIED);
+				continue;
+			}
+
 			String u32lbl = String::utf8([press.key.charactersIgnoringModifiers UTF8String]);
 			String u32text = String::utf8([press.key.characters UTF8String]);
 			Key key = KeyMappingAppleEmbedded::remap_key(press.key.keyCode);
@@ -101,6 +131,12 @@
 	}
 	if (@available(iOS 13.4, *)) {
 		for (UIPress *press in presses) {
+			Key remote_key = press_type_to_key(press.type);
+			if (remote_key != Key::NONE) {
+				DisplayServerAppleEmbedded::get_singleton()->key(remote_key, 0, remote_key, remote_key, 0, false, KeyLocation::UNSPECIFIED);
+				continue;
+			}
+
 			String u32lbl = String::utf8([press.key.charactersIgnoringModifiers UTF8String]);
 			Key key = KeyMappingAppleEmbedded::remap_key(press.key.keyCode);
 
@@ -154,8 +190,10 @@
 - (void)godot_commonInit {
 	// Initialize view controller values.
 #ifdef TVOS_ENABLED
-	// Don't pass presses like the B button as regular events.
-	// self.controllerUserInteractionEnabled = NO;
+	// Disable the UIKit focus engine so the Siri Remote delivers presses
+	// directly via pressesBegan:/pressesEnded: instead of being consumed for
+	// focus navigation. Without this the app receives no remote input.
+	self.controllerUserInteractionEnabled = NO;
 #endif
 }
 
