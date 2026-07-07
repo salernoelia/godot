@@ -64,6 +64,11 @@ bool EditorExportPlatformTVOS::get_export_option_visibility(const EditorExportPr
 	if (p_option.begins_with("icons/") && p_option.ends_with("_tinted")) {
 		return false;
 	}
+	// These iOS device requirements do not apply to tvOS and are rejected by
+	// App Store validation, so they are not exposed here.
+	if (p_option == "capabilities/performance_a12" || p_option == "capabilities/performance_gaming_tier" || p_option == "capabilities/access_wifi") {
+		return false;
+	}
 	return EditorExportPlatformAppleEmbedded::get_export_option_visibility(p_preset, p_option);
 }
 
@@ -380,6 +385,21 @@ String EditorExportPlatformTVOS::_process_config_file_line(const Ref<EditorExpor
 		strnew += p_line.replace("$launch_screen_image_mode", "") + "\n";
 	} else if (p_line.contains("$launch_screen_background_color")) {
 		strnew += p_line.replace("$launch_screen_background_color", "") + "\n";
+
+		// Required Device Capabilities. The iOS values the shared exporter adds
+		// (iphone-ipad-minimum-performance-a12, and wifi, which Apple TV may reach
+		// the network over Ethernet instead of) are rejected by App Store
+		// validation on tvOS, so only plugin and user-supplied capabilities are
+		// emitted here.
+	} else if (p_line.contains("$required_device_capabilities")) {
+		String capabilities;
+		for (const String &capability : p_config.capabilities) {
+			capabilities += "<string>" + capability + "</string>\n";
+		}
+		for (const String &cap : p_preset->get("capabilities/additional").operator PackedStringArray()) {
+			capabilities += "<string>" + cap + "</string>\n";
+		}
+		strnew += p_line.replace("$required_device_capabilities", capabilities);
 
 		// OS Deployment Target
 	} else if (p_line.contains("$os_deployment_target")) {
